@@ -13,7 +13,7 @@ AW_GQL = "https://store.awahed.com/graphql"
 def to_price(v):
     try:
         p = float(re.sub(r"[^\d.]", "", str(v)))
-        return p if p > 0 else None
+        return round(p, 2) if p > 0 else None
     except ValueError:
         return None
 
@@ -109,7 +109,7 @@ def scrape_jarir():
         meta = x.get("data", {})
         name = (meta.get("metadata") or {}).get("name") or x.get("value", "")
         slug = meta.get("url")
-        if not slug or not parse(name):  # skips printers, ink, lenses
+        if not slug or not parse(name) or re.search(r"books|-97[89]\d{10}", slug):  # cameras only
             continue
         url = slug if slug.startswith("http") else "https://www.jarir.com/sa-en/" + slug.lstrip("/")
         price, stock = to_price(meta.get("price")), "Unknown"
