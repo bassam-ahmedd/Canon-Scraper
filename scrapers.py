@@ -52,7 +52,7 @@ def parse_amt_page(html):
     cards = soup.select(".product-item, li.item.product")
     out = []
     for card in cards:
-        a = card.select_one("a.product-item-link") or card.find("a", href=re.compile(r"\.html"))
+        a = card.select_one("a.product-item-link[href]") or card.find("a", href=re.compile(r"\.html"))
         if not a:
             continue
         name = (a.get("title") or "").strip()
