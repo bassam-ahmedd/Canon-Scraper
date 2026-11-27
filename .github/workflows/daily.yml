@@ -1,7 +1,7 @@
 name: Daily Canon KSA Price Check
 on:
   schedule:
-    - cron: "17 3 * * *"   # 06:17 Riyadh, leaves room for GitHub delays
+    - cron: "0 5 * * *"   # 09:00 Dubai (UTC+4, no daylight saving)
   workflow_dispatch: {}
 jobs:
   scrape:

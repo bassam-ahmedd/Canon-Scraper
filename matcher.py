@@ -54,6 +54,13 @@ def body_model(name):
     return None
 
 
+def variant_24105(tail):
+    """RF 24-105 comes as f/4 L IS USM or f/4-7.1 IS STM; read it from the lens suffix."""
+    if re.match(r"\s*(?:mm)?\s*(?:l\b|(?:is )?usm\b)", tail):
+        return "4"
+    return "4-7.1" if re.match(r"\s*(?:mm)?\s*(?:is )?stm\b", tail) else ""
+
+
 def lenses(name, model):
     """Every kit lens as 'focal@aperture'. PowerShot/camcorder lenses are built in."""
     if not model or not model.startswith("EOS"):
@@ -69,7 +76,10 @@ def lenses(name, model):
         tail = n[m.end(): hits[i + 1].start() if i + 1 < len(hits) else len(n)]
         ap = re.search(r"\bf ?/? ?(\d(?:\.\d)?(?: ?- ?\d(?:\.\d)?)?)", tail)
         focal = re.sub(r" ?[- ] ?", "-", m[1]) if m[1] else m[2]
-        found.append((focal, ap[1].replace(" ", "") if ap else ""))
+        ap = ap[1].replace(" ", "").replace(".0", "") if ap else ""
+        if not ap and focal == "24-105":
+            ap = variant_24105(tail)
+        found.append((focal, ap))
     return tuple(sorted(found))
 
 
@@ -97,7 +107,10 @@ def stabilised(name):
     n = _clean(name)
     if re.search(r"\bnis\b", n):
         return False
-    return True if re.search(r"\bis\b", n) else None
+    if re.search(r"\bis\b", n):
+        return True
+    # EF-S 18-55 "DC" and "III" are the versions without stabiliser
+    return False if re.search(r"\b18 ?- ?55\b|\b18 55\b", n) and re.search(r"\b(dc|iii)\b", n) else None
 
 
 def parse(name):
@@ -107,18 +120,35 @@ def parse(name):
     return {"model": model, "lenses": lenses(name, model), "extras": extras(name), "colour": colour(name), "is": stabilised(name)}
 
 
-def same_product(a, b):
-    if a["model"] != b["model"] or a["extras"] != b["extras"]:
-        return False
+# Focal ranges sold in more than one version: both sides must say which one.
+MULTI_VARIANT = {"24-105": "f/4 L or f/4-7.1"}
+
+
+def compare(a, b):
+    """('match' | 'review' | 'no', reason). 'review' means nothing conflicts but something is unproven."""
+    if a["model"] != b["model"]:
+        return "no", f"model differs: {a['model']} vs {b['model']}"
+    if a["extras"] != b["extras"]:
+        return "no", "kit extras differ"
     if [f for f, _ in a["lenses"]] != [f for f, _ in b["lenses"]]:
-        return False
-    # apertures must agree when both stores state them
+        return "no", "lens kit differs"
     if any(x and y and x != y for (_, x), (_, y) in zip(a["lenses"], b["lenses"])):
-        return False
+        return "no", "lens aperture/variant differs"
     if None not in (a["is"], b["is"]) and a["is"] != b["is"]:
-        return False
-    ca, cb = a["colour"] or "black", b["colour"] or "black"
-    return ca == cb
+        return "no", "IS / non-IS differs"
+    if (a["colour"] or "black") != (b["colour"] or "black"):
+        return "no", "colour differs"
+    for (focal, x), (_, y) in zip(a["lenses"], b["lenses"]):
+        if focal in MULTI_VARIANT and not (x and y):
+            who = "our title" if not x else "the store"
+            return "review", f"{focal} version ({MULTI_VARIANT[focal]}) not stated by {who}"
+        if focal == "18-55" and (a["is"] is None) != (b["is"] is None):
+            return "review", "18-55 version (IS or non-IS) stated by one side only"
+    return "match", ""
+
+
+def same_product(a, b):
+    return compare(a, b)[0] == "match"
 
 
 def key_label(p):

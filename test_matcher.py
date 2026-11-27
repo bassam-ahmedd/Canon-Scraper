@@ -1,4 +1,4 @@
-from matcher import parse, same_product
+from matcher import parse, same_product, compare
 def m(a, b): return same_product(parse(a), parse(b))
 assert m("Canon EOS R50 Mirrorless Camera with RF-S 18-45mm f/4.5-6.3 IS STM Lens, Black", "Canon EOS R50 Camera + RF-S18-45mm IS STM Kit")
 assert m("Canon EOS R6 Mark II Body", "Canon R6 MK II Mirrorless Camera Body Only")
@@ -29,5 +29,11 @@ assert not m("canon eos 2000d 18 55 is", "Canon EOS 2000D (NIS) with 18 - 55 mm 
 assert not m("canon powershot g7 x mark iii bl vlogger kit", "Canon PowerShot G7X Mark III")
 assert m("canon eos r50 bk rfs18 45 s eu26", "Canon EOS R50 RF-S18-45mm F4.5-6.3 IS STM Lens Kit (EOSR50-18-45)")
 assert m("canon eos r10 rf s18 150 is stm eu26", "Canon EOS R10 RF-S18-150mm F3.5-6.3 IS STM Lens Kit (EOS R10-18-150)")
-assert m("Canon EOS R5 Mark II with 24-105mm Lens", "Canon EOS R5 (Mark II) Camera, with 24 - 105 mm Lens")
+# 24-105 comes in two versions: without it on both sides the match is not proven
+assert compare(parse("Canon EOS R5 Mark II with 24-105mm Lens"),
+               parse("Canon EOS R5 (Mark II) Camera, with 24 - 105 mm Lens"))[0] == "review"
+assert m("canon eos r6 mark iii with rf 24 105 f4 l is usm", "Canon EOS R6 Mark III RF 24-105mm f/4 Kit")
+assert not m("canon eos r6 mark ii v5 rf24 105 f4 7 1 is stm", "Canon EOS R6 Mark II with RF24-105mm F4 L IS USM Lens")
+assert not m("Canon EOS R6 Mark III RF 24-105mm L IS USM", "Canon EOS R6 Mark III RF 24-105mm IS STM")
+assert not m("Canon PowerShot V1", "Canon PowerShot V10 Vlogging Camera")
 print("all matcher tests passed")

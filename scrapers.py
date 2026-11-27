@@ -94,6 +94,27 @@ def jsonld_offer(html):
     return {}
 
 
+def page_evidence(html, body_extra="", use_meta=False):
+    """Headline (h1 + <title>) and product text from a product page; None if there is no headline."""
+    soup = BeautifulSoup(html, "html.parser")
+    parts = [t.get_text(" ", strip=True) for t in (soup.find("h1"), soup.find("title")) if t]
+    if not parts:
+        return None
+    meta = soup.find("meta", attrs={"name": "description"}) if use_meta else None
+    body = " ".join(x for x in [body_extra, meta.get("content", "") if meta else ""] if x)
+    # separator stops a lens suffix in one part being read onto the next
+    return {"headline": " ; ".join(parts), "body": body}
+
+
+def abdulwahed_page(cand):
+    """Fetched only for listings that could match one of our products."""
+    try:
+        return page_evidence(fetch(cand["url"]), cand.get("description", ""))
+    except RuntimeError as e:
+        print(f"[abdulwahed] page failed: {cand['url']} ({e})")
+        return None
+
+
 def scrape_jarir():
     results = []
     for page in range(1, 11):
@@ -113,20 +134,24 @@ def scrape_jarir():
             continue
         url = slug if slug.startswith("http") else "https://www.jarir.com/sa-en/" + slug.lstrip("/")
         price, stock = to_price(meta.get("price")), "Unknown"
+        evidence = None
         try:
-            offer = jsonld_offer(fetch(url))
+            html = fetch(url)
+            evidence = page_evidence(html, use_meta=True)
+            offer = jsonld_offer(html)
             price = to_price(offer.get("price")) or price
             av = str(offer.get("availability", "")).lower()
             stock = "In stock" if "instock" in av else "Out of stock" if "outofstock" in av else "Unknown"
         except (requests.RequestException, RuntimeError) as e:
             print(f"[jarir] page failed: {url} ({type(e).__name__})")
-        out.append({"name": name, "price": price, "url": url, "stock": stock})
+        out.append({"name": name, "price": price, "url": url, "stock": stock, "page": evidence})
     return out
 
 
 def scrape_abdulwahed():
     # 1321 is taken from the category URL; falls back to a text search if it returns nothing
-    fields = ("items { name url_key stock_status price_range { minimum_price { final_price { value } } } } "
+    fields = ("items { name url_key stock_status short_description { html } description { html } "
+              "price_range { minimum_price { final_price { value } } } } "
               "page_info { total_pages }")
     for args in ('filter: {category_id: {eq: "1321"}}', 'search: "canon"'):
         out, page, pages = [], 1, 1
@@ -143,7 +168,10 @@ def scrape_abdulwahed():
                 out.append({"name": it["name"],
                             "price": to_price(it["price_range"]["minimum_price"]["final_price"]["value"]),
                             "stock": "In stock" if it["stock_status"] == "IN_STOCK" else "Out of stock",
-                            "url": f"https://www.abdulwahed.com/en/product/{it['url_key']}"})
+                            "url": f"https://www.abdulwahed.com/en/product/{it['url_key']}",
+                            "description": BeautifulSoup(" ".join(
+                                (it.get(k) or {}).get("html") or "" for k in ("short_description", "description")),
+                                "html.parser").get_text(" ", strip=True)})
             pages, page = data["page_info"]["total_pages"], page + 1
         if out:
             return out
