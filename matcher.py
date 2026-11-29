@@ -7,7 +7,8 @@ ACCESSORY = re.compile(r"\b(battery grip|grip for|mount adapter|lens adapter|con
                        r"shutter release|charger|cage|screen protector|printer|ink|toner|cartridge|paper|"
                        r"binocular|calculator|projector|scanner|case for|bag for|battery for|compatible with)\b", re.I)
 NOT_A_CAMERA = re.compile(r"\b(neewer|godox|smallrig|ulanzi|expanded guide|user guide|guide to)\b|"
-                          r"^\s*canon\s+(rf|ef)(-s)?\b|\bfor? canon\b", re.I)
+                          r"^\s*canon\s+(rf|ef)(-s)?\b|\bfor? canon\b|"
+                          r"\bcn-[re]\d*\b|\b(prime|cinema) lens\b", re.I)
 
 
 def is_accessory(name):

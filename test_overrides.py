@@ -58,6 +58,9 @@ bad += len(SHEET_HEADERS) != 10 or len(sheet_rows(r)[0]) != 10
 bad += line != {"Product": "Canon EOS R8 Body", "AMT Price": 5, "AMT Availability": "In stock", "AMT Link": "a",
     "Jarir Price": 6, "Jarir Availability": "Out of stock", "Jarir Link": "j",
     "AbdulWahed Price": "", "AbdulWahed Availability": "", "AbdulWahed Link": ""}
+# cinema lenses are not cameras; cinema cameras still are
+bad += parse("Canon CN-R 50mm T1.3 L F Cinema Prime Lens Canon RF, CN-R50") is not None
+bad += parse("Canon EOS R5 C Full-Frame Mirrorless Cinema Camera") is None
 # competitor-only section
 def L(name, url): return {"name": name, "price": 9, "stock": "In stock", "url": url, "page": {"headline": name, "body": ""}}
 mine = [{"name": "Canon EOS R8 Body", "url": "a", "price": 5, "stock": "In stock"}]
