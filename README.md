@@ -19,4 +19,7 @@
 - Anything unproven or contradictory is left empty and listed in the **Review** tab with the reason (`Rejected` = the page showed a different product).
 - Our duplicate listings are merged into one row; the extra links are in **Other Our Links**.
 - After matching, a validation step removes links whose model or lens differs, and any link shared by two rows.
-- Tests: `python test_matcher.py && python test_audit.py`
+- When a listing name gives no lens (and does not say body), the lens is read from the page headline.
+- `overrides.py` holds pairs checked by hand on 2026-11-29: `CONFIRMED` (accept), `HOLD` (never accept until the page is fixed), `NOTES` (linked, please check) and `OUR_LENS`. Remove an entry once the store or AMT page is fixed.
+- Each run prints a report: duplicate links, model/lens mismatches left empty, and price gaps above 30%.
+- Tests: `python test_matcher.py && python test_audit.py && python test_overrides.py`

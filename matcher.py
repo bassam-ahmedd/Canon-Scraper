@@ -80,7 +80,9 @@ def lenses(name, model):
         if not ap and focal == "24-105":
             ap = variant_24105(tail)
         found.append((focal, ap))
-    return tuple(sorted(found))
+    # names often repeat a lens (store code, summary suffix): one entry per focal unless apertures conflict
+    stated = {f for f, a in found if a}
+    return tuple(sorted({(f, a) for f, a in found if a or f not in stated}))
 
 
 def extras(name):
@@ -110,7 +112,7 @@ def stabilised(name):
     if re.search(r"\bis\b", n):
         return True
     # EF-S 18-55 "DC" and "III" are the versions without stabiliser
-    return False if re.search(r"\b18 ?- ?55\b|\b18 55\b", n) and re.search(r"\b(dc|iii)\b", n) else None
+    return False if re.search(r"(?<!\d)18 ?[- ] ?55(?!\d)", n) and re.search(r"\b(dc|iii)\b", n) else None
 
 
 def parse(name):

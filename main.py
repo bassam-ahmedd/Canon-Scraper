@@ -1,8 +1,9 @@
 import os, json, sys
 from datetime import datetime, timezone, timedelta
 import gspread
-from matcher import parse, compare, key_label
-from verify import check_page, validate
+import overrides
+from matcher import parse, key_label
+from verify import check_page, validate, might_match
 from scrapers import scrape_amt, scrape_jarir, scrape_abdulwahed, abdulwahed_page
 
 STORES = [("Jarir", scrape_jarir), ("AbdulWahed", scrape_abdulwahed)]
@@ -27,6 +28,8 @@ def dedupe(ours):
         p = parse(item["name"])
         if not p:
             continue
+        known = overrides.OUR_LENS.get(item["url"], {})
+        p["lenses"] = tuple((f, known.get(f, a)) for f, a in p["lenses"])
         ident = (p["model"], p["lenses"], p["extras"], p["colour"] or "black")
         for g in groups:
             if g["ident"] == ident and (None in (g["p"]["is"], p["is"]) or g["p"]["is"] == p["is"]):
@@ -51,16 +54,25 @@ def build(ours, comps, stamp, page_loaders=None):
         review.append([stamp, status, store, groups[i]["items"][0]["name"], c["name"],
                        c["price"] or "", c["stock"], c["url"], reason])
 
+    confirmed = set()
     for i, g in enumerate(groups):
+        our_urls = {x["url"] for x in g["items"]}
         for store, _ in STORES:
-            ok = []
+            ok, proven = [], set()
             for c in comps[store]:
-                q = parse(c["name"])
-                if not q or compare(g["p"], q)[0] == "no":
+                if not might_match(g["p"], c):
                     continue
                 if "page" not in c:
                     c["page"] = loaders[store](c) if store in loaders else None
                 verdict, reason = check_page(g["p"], c)
+                if verdict == "skip":  # the page shows no kit lens either: not a candidate
+                    continue
+                hold = overrides.lookup(overrides.HOLD, our_urls, c["url"])
+                if verdict != "no" and hold:
+                    verdict, reason = "review", hold
+                elif verdict == "review" and c.get("page") and overrides.lookup(overrides.CONFIRMED, our_urls, c["url"]):
+                    verdict = "match"
+                    proven.add(c["url"])
                 if verdict == "match":
                     ok.append(c)
                 else:
@@ -68,8 +80,10 @@ def build(ours, comps, stamp, page_loaders=None):
             c = best(ok)
             if c:
                 accepted[(i, store)] = c
+                if c["url"] in proven:
+                    confirmed.add((i, store))
 
-    bad = validate([(i, s, groups[i]["p"], c) for (i, s), c in accepted.items()])
+    bad = validate([(i, s, groups[i]["p"], c) for (i, s), c in accepted.items()], confirmed)
     for (i, store), reason in bad.items():
         flag("Review", store, i, accepted.pop((i, store)), reason)
 
@@ -84,6 +98,16 @@ def build(ours, comps, stamp, page_loaders=None):
             titles.append(c["name"] if c else "")
             if not c and any(r[2] == store and r[1] == "Review" and r[3] == item["name"] for r in review):
                 notes.append(f"{store}: needs review")
+        our_urls = {x["url"] for x in g["items"]}
+        for store, _ in STORES:
+            c = accepted.get((i, store))
+            if not c:
+                continue
+            if (i, store) in confirmed:
+                notes.append(f"{store}: checked by hand - " + overrides.lookup(overrides.CONFIRMED, our_urls, c["url"]))
+            note = overrides.lookup(overrides.NOTES, our_urls, c["url"])
+            if note:
+                notes.append(f"{store}: please check - {note}")
         if others:
             notes.append(f"{len(others)} duplicate AMT listing(s) merged")
         other_links = " ; ".join(f"{o['price'] or 'no price'} [{o['stock']}] {o['url']}" for o in others)
@@ -93,6 +117,28 @@ def build(ours, comps, stamp, page_loaders=None):
     unmatched = [[stamp, s, c["name"], c["price"] or "", c["stock"], c["url"]]
                  for s, _ in STORES for c in comps[s] if c["url"] not in seen and parse(c["name"])]
     return rows, review, unmatched
+
+
+def report(rows, review, gap=0.30):
+    """Lines for the run log: duplicate links, rejected or unproven pairs, and big price gaps."""
+    cols = [dict(zip(HEADERS, r)) for r in rows]
+    links = [c[f"{s} Link"] for c in cols for s, _ in STORES if c[f"{s} Link"]]
+    dup = sorted({u for u in links if links.count(u) > 1})
+    out = [f"Duplicate store links: {len(dup)}"] + [f"  {u}" for u in dup]
+    wrong = [r for r in review if r[8].startswith("validation") or "differs" in r[8]]
+    out.append(f"Model or lens mismatches left empty: {len(wrong)}")
+    out += [f"  {r[2]} | {r[3]} -> {r[4]} | {r[8]}" for r in wrong]
+    gaps = []
+    for c in cols:
+        prices = {"Our": c["Our Price (SAR)"], **{s: c[f"{s} Price"] for s, _ in STORES}}
+        prices = {k: float(v) for k, v in prices.items() if v}
+        if len(prices) > 1:
+            low, high = min(prices, key=prices.get), max(prices, key=prices.get)
+            diff = (prices[high] - prices[low]) / prices[high]
+            if diff > gap:
+                gaps.append(f"  {c['Match Key']}: {low} {prices[low]:g} is {diff:.0%} below {high} {prices[high]:g}")
+    out.append(f"Price gaps above {gap:.0%}: {len(gaps)}")
+    return out + gaps
 
 
 def write(book, title, rows):
@@ -132,6 +178,7 @@ def main():
     write(book, "Unmatched", [["Last Updated", "Store", "Product Name", "Price (SAR)", "Stock", "Link"]] + unmatched)
     for r in review:
         print(f"[{r[1]}] {r[2]} | {r[3]} -> {r[7]} | {r[8]}")
+    print("\n".join(report(rows, review)))
     print(f"Wrote {len(rows)} rows, {sum(r[1] == 'Review' for r in review)} to review, "
           f"{sum(r[1] == 'Rejected' for r in review)} rejected, {len(unmatched)} unmatched")
     if failed:
