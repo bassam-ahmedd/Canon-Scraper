@@ -11,8 +11,10 @@ HEADERS = ["Last Updated", "Match Key", "Product Name", "Our Price (SAR)", "Our 
            "Jarir Price", "Jarir Stock", "Jarir Link",
            "AbdulWahed Price", "AbdulWahed Stock", "AbdulWahed Link",
            "Jarir Title", "AbdulWahed Title", "Other Our Links", "Check Notes"]
-REVIEW_HEADERS = ["Last Updated", "Status", "Store", "Our Product", "Store Title", "Price (SAR)", "Stock",
-                  "Link", "Reason"]
+# The sheet itself: one tab, the product and three columns per company. HEADERS above stays internal.
+SHEET_HEADERS = ["Product"] + [f"{s} {f}" for s in ["AMT"] + [n for n, _ in STORES]
+                               for f in ("Price", "Availability", "Link")]
+OLD_TABS = ("Review", "Unmatched")  # tabs earlier versions created
 
 
 def best(cands):
@@ -141,7 +143,19 @@ def report(rows, review, gap=0.30):
     return out + gaps
 
 
-def write(book, title, rows):
+def sheet_rows(rows):
+    """Internal rows -> the columns shown in the sheet."""
+    out = []
+    for r in rows:
+        c = dict(zip(HEADERS, r))
+        line = [c["Product Name"], c["Our Price (SAR)"], c["Our Stock"], c["Our Link"]]
+        for store, _ in STORES:
+            line += [c[f"{store} Price"], c[f"{store} Stock"], c[f"{store} Link"]]
+        out.append(line)
+    return out
+
+
+def write(book, title, rows, stamp):
     try:
         ws = book.worksheet(title)
     except gspread.WorksheetNotFound:
@@ -150,6 +164,10 @@ def write(book, title, rows):
     ws.resize(rows=max(len(rows), 2), cols=len(rows[0]))
     ws.update(values=rows, range_name="A1", value_input_option="RAW")
     ws.freeze(rows=1)
+    ws.update_note("A1", f"Updated {stamp} Riyadh")  # the n8n email checks this date
+    for old in book.worksheets():
+        if old.title in OLD_TABS:
+            book.del_worksheet(old)
 
 
 def main():
@@ -173,11 +191,12 @@ def main():
         sys.exit("No AMT cameras parsed - sheet left untouched")
     book = gspread.service_account_from_dict(json.loads(os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"])) \
         .open_by_key(os.environ["SHEET_ID"])
-    write(book, "Canon", [HEADERS] + rows)
-    write(book, "Review", [REVIEW_HEADERS] + review)
-    write(book, "Unmatched", [["Last Updated", "Store", "Product Name", "Price (SAR)", "Stock", "Link"]] + unmatched)
+    write(book, "Canon", [SHEET_HEADERS] + sheet_rows(rows), stamp)
     for r in review:
         print(f"[{r[1]}] {r[2]} | {r[3]} -> {r[7]} | {r[8]}")
+    for r in rows:
+        if r[-1]:
+            print(f"[Note] {r[2]} | {r[-1]}")
     print("\n".join(report(rows, review)))
     print(f"Wrote {len(rows)} rows, {sum(r[1] == 'Review' for r in review)} to review, "
           f"{sum(r[1] == 'Rejected' for r in review)} rejected, {len(unmatched)} unmatched")

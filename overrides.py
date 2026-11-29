@@ -32,14 +32,15 @@ HOLD = {
         "Our page conflicts: title says III DC, text says IS STM, photo shows a stabilised lens",
     (AMT + "canon-eos-r50-bk-body-eu26.html", "canon-eos-r50-dslr-camera-683300.html"):
         "Our page shows an R50 V photo and description; Jarir shows a standard R50",
+    (AMT + "canon-eos-r50-v-rf-s14-30mm-pz-content-creator-5ghz.html", "canon-eos-r50v-creater-kit-dslr-camera-670092.html"):
+        "Same kit contents not proven: Jarir photos show a grip; our page shows camera and lens only; "
+        "neither page lists the box",
+    (AMT + "canon-powershot-g7-x-mark-iii-bl-vlogger-kit.html", "canon-g7x-mkiii-digital-still-cameras-561719.html"):
+        "Same kit contents not proven: our photo shows a 64GB card; Jarir lists no contents and offers a 32GB gift card",
 }
 
-# Links that stay filled but carry a note in the sheet.
+# Links that stay filled but carry a note in the run log.
 NOTES = {
-    (AMT + "canon-eos-r50-v-rf-s14-30mm-pz-content-creator-5ghz.html", "canon-eos-r50v-creater-kit-dslr-camera-670092.html"):
-        "grip: shown in Jarir photos, not seen on our page",
-    (AMT + "canon-powershot-g7-x-mark-iii-bl-vlogger-kit.html", "canon-g7x-mkiii-digital-still-cameras-561719.html"):
-        "kit contents not listed by Jarir; our photo shows a 64GB card, Jarir offers a 32GB gift card",
     (AMT + "canon-powershot-v1-vlogger-kit.html", "canon-powershot-v1-kit-digital-still-cameras-661665.html"):
         "main items match Jarir photo; Jarir has no full list; our main photo looks like a V10",
 }

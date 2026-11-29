@@ -1,7 +1,7 @@
 """Edge cases for lens-from-headline, repeated lenses and the hand-checked lists in overrides.py."""
 from matcher import parse
 from verify import check_page, might_match, validate
-from main import build, HEADERS
+from main import build, sheet_rows, HEADERS, SHEET_HEADERS
 import overrides as O
 def v(ours, name, head=None, body=""):
     c = {"name": name, "url": "u", "page": None if head is None else {"headline": head, "body": body}}
@@ -49,5 +49,14 @@ for n, got, want in [
 c = {"name": N, "url": "x", "page": {"headline": "Canon EOS 250D 18-55mm IS STM", "body": ""}}
 bad += bool(validate([(1, "AbdulWahed", parse(K), c)]))
 bad += not validate([(1, "AbdulWahed", parse(K), {**c, "page": {"headline": N, "body": ""}})])
+# sheet layout: product + price, availability, link per company, values in the right columns
+r, _, _ = build([{"name": "Canon EOS R8 Body", "url": "a", "price": 5, "stock": "In stock"}],
+    {"Jarir": [{"name": "Canon EOS R8 Body", "url": "j", "price": 6, "stock": "Out of stock",
+                "page": {"headline": "Canon EOS R8 Body", "body": ""}}], "AbdulWahed": []}, "t")
+line = dict(zip(SHEET_HEADERS, sheet_rows(r)[0]))
+bad += len(SHEET_HEADERS) != 10 or len(sheet_rows(r)[0]) != 10
+bad += line != {"Product": "Canon EOS R8 Body", "AMT Price": 5, "AMT Availability": "In stock", "AMT Link": "a",
+    "Jarir Price": 6, "Jarir Availability": "Out of stock", "Jarir Link": "j",
+    "AbdulWahed Price": "", "AbdulWahed Availability": "", "AbdulWahed Link": ""}
 assert not bad, f"{bad} failures"
 print("all override tests passed")
