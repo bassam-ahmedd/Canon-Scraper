@@ -15,7 +15,6 @@ HEADERS = ["Last Updated", "Match Key", "Product Name", "Our Price (SAR)", "Our 
 SHEET_HEADERS = ["Product"] + [f"{s} {f}" for s in ["AMT"] + [n for n, _ in STORES]
                                for f in ("Price", "Availability", "Link")]
 OLD_TABS = ("Review", "Unmatched")  # tabs earlier versions created
-THEIRS_TITLE = "Not on AMT - sold by Jarir / AbdulWahed only"
 
 
 def best(cands):
@@ -221,10 +220,7 @@ def main():
     book = gspread.service_account_from_dict(json.loads(os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"])) \
         .open_by_key(os.environ["SHEET_ID"])
     extra = their_only(ours, comps, unmatched)
-    table = [SHEET_HEADERS] + sheet_rows(rows)
-    if extra:
-        table += [[THEIRS_TITLE] + [""] * (len(SHEET_HEADERS) - 1)] + extra
-    write(book, "Canon", table, stamp)
+    write(book, "Canon", [SHEET_HEADERS] + sheet_rows(rows) + extra, stamp)
     print(f"Not on AMT: {len(extra)} rows")
     for r in review:
         print(f"[{r[1]}] {r[2]} | {r[3]} -> {r[7]} | {r[8]}")

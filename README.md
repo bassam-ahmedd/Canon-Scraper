@@ -18,7 +18,7 @@
 - A link is filled only when model, lens version, kit and colour agree with the listing data and the product page (headline and product text, never the URL).
 - Anything unproven or contradictory is left empty; the run log lists the reason (`Rejected` = the page showed a different product).
 - Our duplicate listings are merged into one row.
-- Below the AMT rows, a titled section lists competitor cameras that are none of our products (AMT columns empty). Listings that could still be ours are left out.
+- Below the AMT rows, competitor cameras that are none of our products are listed (AMT columns empty). Listings that could still be ours are left out.
 - After matching, a validation step removes links whose model or lens differs, and any link shared by two rows.
 - When a listing name gives no lens (and does not say body), the lens is read from the page headline.
 - `overrides.py` holds pairs checked by hand on 2026-11-29: `CONFIRMED` (accept), `HOLD` (never accept until the page is fixed), `NOTES` (linked, noted in the run log) and `OUR_LENS`. Remove an entry once the store or AMT page is fixed.
