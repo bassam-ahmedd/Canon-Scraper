@@ -1,7 +1,7 @@
 """Edge cases for lens-from-headline, repeated lenses and the hand-checked lists in overrides.py."""
 from matcher import parse
 from verify import check_page, might_match, validate
-from main import build, sheet_rows, HEADERS, SHEET_HEADERS
+from main import build, sheet_rows, their_only, HEADERS, SHEET_HEADERS
 import overrides as O
 def v(ours, name, head=None, body=""):
     c = {"name": name, "url": "u", "page": None if head is None else {"headline": head, "body": body}}
@@ -58,5 +58,17 @@ bad += len(SHEET_HEADERS) != 10 or len(sheet_rows(r)[0]) != 10
 bad += line != {"Product": "Canon EOS R8 Body", "AMT Price": 5, "AMT Availability": "In stock", "AMT Link": "a",
     "Jarir Price": 6, "Jarir Availability": "Out of stock", "Jarir Link": "j",
     "AbdulWahed Price": "", "AbdulWahed Availability": "", "AbdulWahed Link": ""}
-assert not bad, f"{bad} failures"
+# competitor-only section
+def L(name, url): return {"name": name, "price": 9, "stock": "In stock", "url": url, "page": {"headline": name, "body": ""}}
+mine = [{"name": "Canon EOS R8 Body", "url": "a", "price": 5, "stock": "In stock"}]
+comps = {"Jarir": [L("Canon EOS R8 Body Only", "j-own"), L("Canon PowerShot V10 Black", "j-v10"),
+                   L("Canon EOS 850D Body", "j-850"), L("Canon EOS R100 Bundle RF18-45mm", "j-bun")],
+         "AbdulWahed": [L("Canon EOS R8 Body", "a-second"), L("Canon EOS 850D Body Only", "a-850"),
+                        L("Canon EOS R100 Bundle RF18-45mm", "a-bun")]}
+_, _, un = build(mine, comps, "t")
+got = [dict(zip(SHEET_HEADERS, r)) for r in their_only(mine, comps, un)]
+links = sorted((g["Jarir Link"], g["AbdulWahed Link"]) for g in got)
+bad += links != sorted([("j-v10", ""), ("j-850", "a-850"), ("j-bun", ""), ("", "a-bun")])
+bad += any(g["AMT Price"] or g["AMT Link"] for g in got)
+assert not bad, f"{bad} failures: {links}"
 print("all override tests passed")

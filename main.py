@@ -2,7 +2,7 @@ import os, json, sys
 from datetime import datetime, timezone, timedelta
 import gspread
 import overrides
-from matcher import parse, key_label
+from matcher import parse, compare, key_label
 from verify import check_page, validate, might_match
 from scrapers import scrape_amt, scrape_jarir, scrape_abdulwahed, abdulwahed_page
 
@@ -15,6 +15,7 @@ HEADERS = ["Last Updated", "Match Key", "Product Name", "Our Price (SAR)", "Our 
 SHEET_HEADERS = ["Product"] + [f"{s} {f}" for s in ["AMT"] + [n for n, _ in STORES]
                                for f in ("Price", "Availability", "Link")]
 OLD_TABS = ("Review", "Unmatched")  # tabs earlier versions created
+THEIRS_TITLE = "Not on AMT - sold by Jarir / AbdulWahed only"
 
 
 def best(cands):
@@ -155,6 +156,34 @@ def sheet_rows(rows):
     return out
 
 
+def their_only(ours, comps, unmatched):
+    """Sheet rows for competitor cameras that are none of our products (AMT columns stay empty).
+    A listing that could still be one of ours (match or unproven) is left out."""
+    groups = dedupe(ours)
+    wanted = {r[5] for r in unmatched}
+    items = []  # [parse, {store: candidate}]
+    for store, _ in STORES:
+        for c in comps[store]:
+            if c["url"] not in wanted or any(might_match(g["p"], c) and check_page(g["p"], c)[0] in ("match", "review")
+                                             for g in groups):
+                continue
+            p = parse(c["name"])
+            # one row for both stores only for a plain product whose names fully agree
+            same = [x for x in items if store not in x[1] and not p["extras"] and compare(x[0], p)[0] == "match"]
+            if len(same) == 1:
+                same[0][1][store] = c
+            else:
+                items.append([p, {store: c}])
+    out = []
+    for p, found in sorted(items, key=lambda x: key_label(x[0])):
+        line = [next(iter(found.values()))["name"].strip(), "", "", ""]
+        for store, _ in STORES:
+            c = found.get(store)
+            line += [c["price"] or "", c["stock"], c["url"]] if c else ["", "", ""]
+        out.append(line)
+    return out
+
+
 def write(book, title, rows, stamp):
     try:
         ws = book.worksheet(title)
@@ -191,7 +220,12 @@ def main():
         sys.exit("No AMT cameras parsed - sheet left untouched")
     book = gspread.service_account_from_dict(json.loads(os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"])) \
         .open_by_key(os.environ["SHEET_ID"])
-    write(book, "Canon", [SHEET_HEADERS] + sheet_rows(rows), stamp)
+    extra = their_only(ours, comps, unmatched)
+    table = [SHEET_HEADERS] + sheet_rows(rows)
+    if extra:
+        table += [[THEIRS_TITLE] + [""] * (len(SHEET_HEADERS) - 1)] + extra
+    write(book, "Canon", table, stamp)
+    print(f"Not on AMT: {len(extra)} rows")
     for r in review:
         print(f"[{r[1]}] {r[2]} | {r[3]} -> {r[7]} | {r[8]}")
     for r in rows:
