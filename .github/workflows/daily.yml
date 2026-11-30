@@ -1,7 +1,7 @@
 name: Daily Canon KSA Price Check
 on:
-  schedule:
-    - cron: "0 5 * * *"   # 09:00 Dubai (UTC+4, no daylight saving)
+  # Started daily by the n8n workflow "Canon Price Alert - Daily Email" (9AM Riyadh).
+  # No GitHub schedule: its runs were arriving hours late.
   workflow_dispatch: {}
 jobs:
   scrape:
